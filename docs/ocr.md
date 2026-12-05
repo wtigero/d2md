@@ -616,7 +616,8 @@ every Vision call.
 Indra OCR 1.2.0 is a CPU ONNX pipeline of about 129 MB. Run over the same corpus with no
 language hint, its worst case per script was 0.010 on Thai, 0.028 on Japanese, 0.008 on both
 Chinese scripts, 0.019 on Vietnamese and 0.071 on Arabic, where it reverses digit groups. It
-reads a page in about 0.1s. On macOS the cropped Vision path is as good or better on every
+reads a page in about 0.1s on an M-series Mac and 0.17s in a Linux arm64 container, with
+identical text on both. On macOS the cropped Vision path is as good or better on every
 script. Its model weights are licensed under a modified OpenRAIL-M that bars any entity with
 over $5M in revenue or funding, and any product that competes with Datalab, so it cannot be a
 d2md dependency.
