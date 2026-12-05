@@ -9,6 +9,10 @@ All notable changes are recorded here.
 - Read Thai and English scans with local Ollama using `--ocr --ocr-engine typhoon`.
   Use `--ocr-cache DIR` to reuse completed pages on a retry.
 - Set the input size limit with `--max-input-mib`.
+- Read every line of a short text block on a mostly blank scanned page on macOS.
+  Apple Vision returned three of six lines of a Traditional Chinese page and
+  dropped lines of Chinese and Japanese pages. d2md now crops the page to its
+  ink before OCR.
 
 ## [0.2.2]
 

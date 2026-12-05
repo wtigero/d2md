@@ -246,3 +246,35 @@ def test_supported_scripts_is_the_union():
         "latin", "thai", "japanese", "chinese", "korean", "cyrillic", "arabic"
     }
     assert supported_scripts(["rapidocr"]) == {"latin", "chinese", "japanese"}
+
+
+def test_vision_reads_only_the_inked_part_of_a_mostly_blank_page(monkeypatch):
+    # Vision dropped half the lines of a short block at the top of a blank A4
+    # page; the same block cropped to its ink reads in full.
+    Image = pytest.importorskip("PIL.Image")
+    from PIL import ImageDraw
+
+    page = Image.new("RGB", (1191, 1685), "white")
+    ImageDraw.Draw(page).rectangle((115, 150, 800, 330), fill="black")
+    seen = []
+
+    class FakeOCR:
+        def __init__(self, image, **_):
+            seen.append(image.size)
+
+        def recognize(self):
+            return [("text", 1.0, (0, 0, 1, 1))]
+
+    monkeypatch.setitem(sys.modules, "ocrmac", type(sys)("ocrmac"))
+    sys.modules["ocrmac"].ocrmac = type(sys)("ocrmac.ocrmac")
+    sys.modules["ocrmac"].ocrmac.OCR = FakeOCR
+
+    assert ocr_module._read_vision(page, "chinese").text == "text"
+    width, height = seen[0]
+    assert 685 <= width <= 685 + 2 * 48 and 180 <= height <= 180 + 2 * 48
+
+
+def test_ink_region_leaves_a_blank_page_alone():
+    Image = pytest.importorskip("PIL.Image")
+    page = Image.new("L", (200, 300), 255)
+    assert ocr_module.ink_region(page) is page
