@@ -622,6 +622,26 @@ script. Its model weights are licensed under a modified OpenRAIL-M that bars any
 over $5M in revenue or funding, and any product that competes with Datalab, so it cannot be a
 d2md dependency.
 
+## RapidOCR reads an unknown script as Latin junk
+
+Measured in December 2026 through the shipped `--ocr` path with RapidOCR as the
+only engine, as on Linux and Windows. Detection only tries the scripts
+RapidOCR reads, so a Thai page came back as `n5an 4471-9920-118 0anlun` and
+exited 0. Thai, Korean, Russian and Arabic pages all did this, at CER 0.2 to
+0.9.
+
+The mean confidence of the best reading separates them cleanly:
+
+| Pages | Lowest | Highest |
+|---|---|---|
+| Latin, Chinese, Japanese (20) | 0.936 | 0.999 |
+| Thai, Korean, Russian, Arabic (14) | 0.648 | 0.843 |
+
+Detection now refuses a RapidOCR reading below 0.9, and the conversion fails
+with a request for `--lang`. Vietnamese, at 0.936, is the closest supported
+script to that line. A noisier real scan in a Latin script might fall under it.
+`--lang latin` skips detection and the threshold.
+
 ## Where this leaves the three levels
 
 | | What it does | Thai | Speed | Downloads |

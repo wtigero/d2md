@@ -1601,7 +1601,10 @@ def _convert_snapshot(
             return convert_scanned(input_path, active_limits, read_page), "typhoon"
         script = script_of(input_path, lang, limits=active_limits)
         if script is None:
-            raise ConversionError("could not determine the OCR script; pass --lang SCRIPT")
+            raise ConversionError(
+                "could not determine the OCR script: the page is blank or in a "
+                "script no installed OCR engine reads; pass --lang SCRIPT"
+            )
         return convert_with_ocr(input_path, script, active_limits)
 
     assert backend == "docling"

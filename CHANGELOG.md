@@ -13,6 +13,9 @@ All notable changes are recorded here.
   Apple Vision returned three of six lines of a Traditional Chinese page and
   dropped lines of Chinese and Japanese pages. d2md now crops the page to its
   ink before OCR.
+- Refuse a Thai, Korean, Russian or Arabic scan on Linux and Windows instead of
+  returning junk. With only RapidOCR installed, `--ocr` read these pages as
+  Latin and exited 0. It now fails and asks for `--lang`.
 
 ## [0.2.2]
 
