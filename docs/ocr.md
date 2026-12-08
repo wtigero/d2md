@@ -591,6 +591,37 @@ score. Vision has no Devanagari model, so Hindi goes to RapidOCR; everything els
 supports goes to Vision. That is a lookup table, it costs nothing, and it never picks a worse
 answer for a script where one engine is known to be better.
 
+## Vision misses lines on a mostly blank page
+
+Measured again in December 2026 through the shipped `--ocr` path, Apple Vision returned three of
+six lines on the clean Traditional Chinese page, 0.595, and lost text on the clean Simplified
+Chinese and Japanese pages too. Nothing was misread: the missing lines had no observation at
+all. The language setting made no difference, zh-Hans or zh-Hant, alone or together. The
+render scale did, erratically. Each of 1.5, 2.0, 3.0 and 4.0 failed some page the others read.
+
+The corpus pages carry a short block of text at the top of an otherwise blank A4 page. Cropped
+to the ink, with a 2% margin, every page reads at every scale but one cell, and at d2md's
+scale of 2.0 the worst page in the corpus is 0.013. `ocr.ink_region` does the crop before
+every Vision call.
+
+| Script | before | cropped |
+|---|---|---|
+| Chinese (Trad) | 0.595 | 0.008 |
+| Chinese | 0.091 | 0.008 |
+| Japanese | 0.046 | 0.013 |
+| Thai | 0.003 | 0.003 |
+
+## Indra OCR, evaluated, not adopted
+
+Indra OCR 1.2.0 is a CPU ONNX pipeline of about 129 MB. Run over the same corpus with no
+language hint, its worst case per script was 0.010 on Thai, 0.028 on Japanese, 0.008 on both
+Chinese scripts, 0.019 on Vietnamese and 0.071 on Arabic, where it reverses digit groups. It
+reads a page in about 0.1s on an M-series Mac and 0.17s in a Linux arm64 container, with
+identical text on both. On macOS the cropped Vision path is as good or better on every
+script. Its model weights are licensed under a modified OpenRAIL-M that bars any entity with
+over $5M in revenue or funding, and any product that competes with Datalab, so it cannot be a
+d2md dependency.
+
 ## Where this leaves the three levels
 
 | | What it does | Thai | Speed | Downloads |

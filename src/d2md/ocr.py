@@ -201,9 +201,31 @@ def supported_scripts(engines: list[str] | None = None) -> set[str]:
     }
 
 
+def ink_region(image, pad: float = 0.02):
+    """`image` cropped to its dark pixels, with a margin of `pad` of its longer side.
+
+    Vision misses whole lines of a short text block on an otherwise blank page:
+    a Traditional Chinese A4 page rendered at d2md's scale came back with three of
+    six lines, at any language setting. The same page cropped to its ink reads
+    in full. See docs/ocr.md.
+    """
+    from PIL import ImageOps
+
+    box = ImageOps.invert(image.convert("L")).point(lambda v: 255 if v > 64 else 0).getbbox()
+    if box is None:
+        return image
+    margin = int(pad * max(image.size))
+    left, top, right, bottom = box
+    return image.crop((
+        max(0, left - margin), max(0, top - margin),
+        min(image.width, right + margin), min(image.height, bottom + margin),
+    ))
+
+
 def _read_vision(image, script: str) -> Reading:
     from ocrmac import ocrmac
 
+    image = ink_region(image)
     code = ENGINE_SCRIPTS["vision"][script]
     # `language_preference` is an ordered preference, not a set: asked for
     # ["en-US", "th-TH"] on a Thai page Vision returns eleven characters at
