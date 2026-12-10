@@ -278,3 +278,23 @@ def test_ink_region_leaves_a_blank_page_alone():
     Image = pytest.importorskip("PIL.Image")
     page = Image.new("L", (200, 300), 255)
     assert ocr_module.ink_region(page) is page
+
+
+def _rapidocr_reads(monkeypatch, confidence):
+    monkeypatch.setitem(
+        ocr_module.READERS, "rapidocr",
+        lambda image, script: Reading(script, "n5an 0anlun uA" if script == "latin" else "", confidence),
+    )
+
+
+def test_a_page_rapidocr_has_no_model_for_is_refused(monkeypatch):
+    """On Linux a Thai page read by RapidOCR as Latin came back as junk at
+    confidence 0.70 and exited zero."""
+    _rapidocr_reads(monkeypatch, 0.70)
+    with pytest.raises(NoEngineFor, match="no installed OCR engine reads"):
+        ocr_module.detect_script(object(), ["rapidocr"])
+
+
+def test_a_confident_rapidocr_reading_is_kept(monkeypatch):
+    _rapidocr_reads(monkeypatch, 0.94)
+    assert ocr_module.detect_script(object(), ["rapidocr"]) == "latin"

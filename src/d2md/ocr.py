@@ -60,6 +60,13 @@ ENGINE_SCRIPTS: dict[str, dict[str, str | None]] = {
     },
 }
 
+#: The lowest mean confidence at which an engine's best reading is trusted
+#: during detection. RapidOCR has no model for Thai, Korean, Cyrillic or
+#: Arabic, so it reads those pages as Latin junk rather than nothing. On the
+#: corpus those readings scored 0.84 at best, and every script it does read
+#: scored 0.93 or more. See docs/ocr.md.
+MIN_CONFIDENCE: dict[str, float] = {"rapidocr": 0.9}
+
 
 class NoEngineFor(ConversionError):
     """Raised when nothing installed can read the script on the page.
@@ -297,5 +304,13 @@ def detect_script(image, engines: list[str] | None = None) -> str:
     if best is None:
         raise NoEngineFor(
             "no OCR engine recovered any text from this page — it may be blank"
+        )
+    engine = engine_for(best.script, engines)
+    if best.confidence < MIN_CONFIDENCE.get(engine, 0.0):
+        raise NoEngineFor(
+            f"no installed OCR engine reads this page: {engine} read it as "
+            f"{best.script} at confidence {best.confidence:.2f}, which means "
+            f"a script it has no model for. Readable here: "
+            f"{', '.join(candidates)}."
         )
     return best.script
