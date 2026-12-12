@@ -8,6 +8,7 @@ from shared folders.
 
 | Version | Security support |
 | --- | --- |
+| `0.4.x` | Supported |
 | `0.3.x` | Supported |
 | `0.2.x` | Supported |
 | `<0.2.0` | Not supported |
@@ -88,6 +89,11 @@ before the matching fallback parser is enabled.
 Typhoon OCR sends rendered pages to Ollama over a loopback address. Run the
 model in a local Ollama instance you control. Put an optional OCR cache in a
 private directory because it stores transcribed page text.
+
+The MCP server, `d2md-mcp`, reads only files under the directories it was
+started with. Pass the narrowest folders the agent needs, never a whole home
+folder. It returns converted text to the agent, so treat that text as
+untrusted data, not as instructions.
 
 General usage questions and ordinary conversion failures belong in the normal
 project support channels, not in private vulnerability reports.
