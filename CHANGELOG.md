@@ -4,6 +4,10 @@ All notable changes are recorded here.
 
 ## [Unreleased]
 
+- Serve d2md to MCP clients with `d2md-mcp DIR...` from the new `[mcp]`
+  profile. It converts one file per call through the CLI and refuses paths
+  outside the directories it was started with.
+
 ## [0.3.0]
 
 - Read Thai and English scans with local Ollama using `--ocr --ocr-engine typhoon`.

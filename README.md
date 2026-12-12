@@ -219,6 +219,42 @@ curl -fsSL --create-dirs -o ~/.claude/skills/d2md/SKILL.md https://raw.githubuse
 
 Other agents read the same file from their own skills folder.
 
+### MCP server
+
+`d2md-mcp` serves d2md to MCP clients such as Claude Desktop, Claude Code and
+Cursor over stdio. Install the MCP profile, adding `ocr` if you want scans read:
+
+```bash
+uv tool install --force "d2md[mcp,ocr]"
+```
+
+Name the folders the agent may read when you start it. It refuses any path
+outside them, so a prompt hidden in a document cannot point it at `~/.ssh`.
+Pass only folders of documents, never your whole home folder. For Claude Code:
+
+```bash
+claude mcp add d2md -- d2md-mcp ~/Documents
+```
+
+For clients configured with JSON, such as Claude Desktop, give the full path
+from `which d2md-mcp`, because desktop apps do not see your shell's `PATH`:
+
+```json
+{
+  "mcpServers": {
+    "d2md": { "command": "/Users/you/.local/bin/d2md-mcp", "args": ["/Users/you/Documents"] }
+  }
+}
+```
+
+The server has two tools. `convert_document` converts one file to Markdown,
+with optional `ocr`, `lang` and `docling`. `capabilities` lists the allowed
+folders and what is installed. Each call runs the `d2md` CLI in a child
+process, so every input check and size limit above still applies. A call that
+runs past `--timeout` seconds (default 600) is stopped. On macOS, the allowed
+folders are reported with symlinks resolved, for example `/private/tmp` for
+`/tmp`, and paths must use that form.
+
 ## OCR scanned documents
 
 Install the OCR profile and opt in with `--ocr`:

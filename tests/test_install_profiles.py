@@ -40,7 +40,10 @@ def test_project_identity_is_d2md():
     project = config["project"]
 
     assert project["name"] == "d2md"
-    assert project["scripts"] == {"d2md": "d2md.cli:main"}
+    assert project["scripts"] == {
+        "d2md": "d2md.cli:main",
+        "d2md-mcp": "d2md.mcp_server:main",
+    }
     assert config["tool"]["hatch"]["build"]["targets"]["wheel"][
         "packages"
     ] == ["src/d2md"]
