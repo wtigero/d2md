@@ -1,6 +1,6 @@
 ---
 name: d2md
-description: Convert PDF, DOCX, XLSX, PPTX, HTML, EPUB, MSG and text files to Markdown locally with the d2md CLI, so an agent can read documents it cannot open directly or batch-convert a folder for RAG. Use when a task needs the text of such a file, when a PDF read fails or returns garbage, or when Thai documents are involved.
+description: Convert PDF, DOCX, XLSX, PPTX, HTML, EPUB, MSG and text files to Markdown locally with the d2md CLI or its MCP tools, so an agent can read documents it cannot open directly or batch-convert a folder for RAG. Use when a task needs the text of such a file, when a PDF read fails or returns garbage, or when Thai documents are involved.
 ---
 
 # d2md
@@ -17,6 +17,31 @@ This skill describes d2md 0.2.0 or later (`d2md --version`).
 
 Plain `.txt .md .csv .json .xml .yaml` files can usually be read directly; d2md
 only adds encoding checks for them.
+
+## If you have the d2md MCP tools
+
+d2md 0.4.0 and later ships an MCP server, `d2md-mcp`. If your tools include
+d2md's `capabilities` and `convert_document`, use them instead of the shell:
+
+- Call `capabilities` first. It returns the same report as section 1, plus
+  `allowed_directories`: the only folders the server may read.
+- Call `convert_document` with an absolute path inside one of those folders.
+  It returns the Markdown that `--stdout` would print. Its `ocr`, `lang` and
+  `docling` options follow the rules in section 3: ask the user before setting
+  `ocr`.
+- If a path is refused as outside the allowed directories, tell the user which
+  folder the server would need. Do not get around the refusal with the CLI or
+  by copying the file.
+- The server converts one file per call. For a whole folder, use the CLI batch
+  run in section 2 if you have a shell, or call the tool once per file.
+
+If the user asks to set up the server, give them the install command and the
+folders it should serve, for example:
+
+```bash
+uv tool install --force "d2md[mcp]"
+claude mcp add d2md -- d2md-mcp ~/Documents/reports
+```
 
 ## 1. Discover what is installed
 
