@@ -36,7 +36,7 @@ from .direct_ocr import (
     image_pages,
     page_pixels,
 )
-from .encoding import decode_html, read_text, thai_looks_damaged
+from .encoding import decode_html, read_text, thai_looks_damaged, thai_marks_split
 from .errors import ConversionError
 from .page_markers import (
     DOCLING_PAGE_BREAK,
@@ -45,6 +45,7 @@ from .page_markers import (
     format_pdf_pages,
     format_pdf_text_pages,
     pdf_content,
+    split_pdf_pages,
 )
 
 from .typhoon import PageCache
@@ -1627,6 +1628,13 @@ def _convert_snapshot(
         device=selected_device,
         ocr_enabled=ocr,
     )
+    if source_path.suffix.lower() == ".pdf" and any(
+        thai_marks_split(page) for page in split_pdf_pages(markdown)
+    ):
+        raise ConversionError(
+            f"{source_path.name}: Docling split Thai vowels and tone marks from "
+            "their letters (a docling-parse bug); rerun without --docling and --device"
+        )
     return markdown, "docling+ocr" if ocr else "docling"
 
 

@@ -44,6 +44,10 @@ def pdf_content(markdown: str) -> str:
     return _PDF_CONTENT_SPAN_MARKER.sub("", _PDF_PAGE_MARKER.sub("", markdown))
 
 
+def split_pdf_pages(markdown: str) -> list[str]:
+    return _PDF_PAGE_MARKER.split(markdown)
+
+
 def format_pdf_content_span(page_numbers: list[int]) -> str:
     unique_pages = list(dict.fromkeys(page_numbers))
     if unique_pages == list(range(unique_pages[0], unique_pages[-1] + 1)):

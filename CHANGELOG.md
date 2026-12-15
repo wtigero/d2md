@@ -4,6 +4,12 @@ All notable changes are recorded here.
 
 ## [Unreleased]
 
+- Refuse a `--docling` PDF whose Thai vowels and tone marks Docling pulled
+  away from their letters, as in `สวั สดี ครั บ`. docling-parse 7.21 and later
+  does this to PDFs that draw each Thai mark as its own glyph, and d2md used to
+  return the broken text with exit 0. The default reader reads these files
+  correctly, so the error says to rerun without `--docling`.
+
 ## [0.4.0]
 
 - Serve d2md to MCP clients with `d2md-mcp DIR...` from the new `[mcp]`

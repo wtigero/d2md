@@ -70,6 +70,27 @@ def thai_looks_damaged(text: str) -> bool:
     return SARA_AM not in text
 
 
+# A Thai consonant, a vowel that stands alone, or a leading vowel: a mark
+# written right after one of these belongs to it.
+_THAI_BASES = "\u0e01-\u0e30\u0e32\u0e40-\u0e46"
+_THAI_ABOVE_BELOW = "\u0e31\u0e33\u0e34-\u0e3a\u0e47-\u0e4e"
+_SPLIT_MARK = re.compile(
+    rf"\u0e31(?=\s)|(?<=[{_THAI_BASES}])\s+[{_THAI_ABOVE_BELOW}]"
+)
+
+
+def thai_marks_split(text: str) -> bool:
+    """True if Thai vowels or tone marks were pulled away from their letters.
+
+    docling-parse 7.21 and later does this to PDFs that draw each Thai mark
+    as its own glyph: สวัสดีครับ comes out as สวั สดี ครั บ. Written Thai never
+    puts a space after ั or between a letter and its mark. A space after ็ is
+    allowed because ก็ ends a word. Two hits are required so one stray mark
+    quoted in prose does not count.
+    """
+    return len(_SPLIT_MARK.findall(text)) >= 2
+
+
 # Thai vowel signs and tone marks only ever follow a Thai character.
 _THAI_MARKS = frozenset(
     [0x0E31, *range(0x0E34, 0x0E3B), *range(0x0E47, 0x0E4F)]
