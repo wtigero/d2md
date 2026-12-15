@@ -396,3 +396,19 @@ def test_devanagari_stays_unsupported_everywhere():
     assert all(
         table.get("devanagari") is None for table in ENGINE_SCRIPTS.values()
     )
+
+
+def test_docling_pdf_with_one_split_thai_page_is_refused(tmp_path, monkeypatch, spy):
+    source = tmp_path / "report.pdf"
+    source.write_bytes(b"fake")
+    split = "สวั สดี ครั บ นี คื อเอกสาร"
+    markdown = (
+        "<!-- Page number: 1 -->\n\n" + "สวัสดีครับ " * 200 + "\n\n"
+        f"<!-- Page number: 2 -->\n\n{split}\n"
+    )
+    monkeypatch.setattr(
+        convert_module, "_run_isolated_backend", lambda *args, **kwargs: markdown
+    )
+
+    with pytest.raises(ConversionError, match="rerun without --docling"):
+        convert(source, docling=True)

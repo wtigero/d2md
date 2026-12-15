@@ -10,7 +10,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from d2md.encoding import THAI_MIN_RATIO, decode, read_text, thai_ratio
+from d2md.encoding import (
+    THAI_MIN_RATIO,
+    decode,
+    read_text,
+    thai_marks_split,
+    thai_ratio,
+)
 from d2md.errors import ConversionError
 
 THAI = "ทดสอบภาษาไทย น้ำจำกัด ระบบอ่านไฟล์"
@@ -194,3 +200,34 @@ def test_declared_html_charset_wins_over_guessing():
 
     assert decode(raw)[0] != raw.decode("cp1251")
     assert "Привет мир" in decode_html(raw)
+
+
+# Real docling-parse 7.29 output for a CUPS-printed PDF of สวัสดีครับ นี่คือ...
+SPLIT_THAI = "สวั สดี ครั บ นี คื อเอกสารทดสอบภาษาไทย บริ ษั ทมี รายได้ เพิ มขึ น"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        SPLIT_THAI,
+        "ส ร ุ ป ก ร ม ธร ร ม ์",
+        "สวั สดีครั บ",
+    ],
+)
+def test_marks_pulled_off_their_letters_are_split_thai(text):
+    assert thai_marks_split(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "สวัสดีครับ นี่คือเอกสารทดสอบภาษาไทย บริษัทมีรายได้เพิ่มขึ้นร้อยละ 12",
+        "ก็ ได้ ก็ ดี เขาก็ มา",
+        "ดี มาก มี ดู",
+        "tone marks (`่ ้ ๊ ๋ ์`) and | ิ | ี |",
+        "คำ ทำ น้ำ สำ",
+        "สวั สดี",
+    ],
+)
+def test_healthy_thai_and_quoted_marks_are_not_split(text):
+    assert not thai_marks_split(text)
