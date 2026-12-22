@@ -255,6 +255,12 @@ runs past `--timeout` seconds (default 600) is stopped. On macOS, the allowed
 folders are reported with symlinks resolved, for example `/private/tmp` for
 `/tmp`, and paths must use that form.
 
+Each MCP server runs one Docling conversion at a time and reuses the loaded
+models for PDFs and images. Time in the queue counts toward the timeout.
+After 30 seconds idle, the worker releases unused GPU cache. After 5 minutes
+idle, it exits. Cancelling a queued call leaves the active conversion alone.
+Cancelling the active call stops its worker. The next call loads a new one.
+
 ## OCR scanned documents
 
 Install the OCR profile and opt in with `--ocr`:
