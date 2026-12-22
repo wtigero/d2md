@@ -11,9 +11,12 @@ import os
 import subprocess
 import sys
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from .capabilities import install_command
+
+if TYPE_CHECKING:
+    from ._mcp_docling import DoclingSession
 
 INSTRUCTIONS = """\
 d2md converts local documents (PDF, DOCX, XLSX, PPTX, HTML, EPUB, MSG, images,
@@ -46,17 +49,20 @@ def _allowed(path: str, roots: list[Path]) -> Path:
     return candidate
 
 
-async def _run(command: list[str], timeout: float) -> str:
+async def _run(
+    args: list[str], timeout: float, session: "DoclingSession | None" = None
+) -> str:
     import anyio
     from mcp.server.mcpserver.exceptions import ToolError
 
-    # Cancelling kills only the CLI. Its OCR or Docling backend exits once the
-    # CLI is gone; a timed-out Docling run on macOS left no process behind.
     try:
         with anyio.fail_after(timeout):
-            done = await anyio.run_process(
-                command, stdin=subprocess.DEVNULL, check=False
-            )
+            if session is not None:
+                done = await session.run(args)
+            else:
+                done = await anyio.run_process(
+                    _cli(*args), stdin=subprocess.DEVNULL, check=False
+                )
     except TimeoutError:
         raise ToolError(f"d2md timed out after {timeout:g} seconds") from None
     if done.returncode != 0:
@@ -69,9 +75,12 @@ def build_server(roots: list[Path], timeout: float = 600):
     from mcp.server import MCPServer
 
     from . import __version__
+    from ._mcp_docling import DoclingSession
+    from .convert import backend_for
 
+    session = DoclingSession()
     server = MCPServer(
-        "d2md", version=__version__, instructions=INSTRUCTIONS
+        "d2md", version=__version__, instructions=INSTRUCTIONS, lifespan=session.lifespan
     )
 
     @server.tool()
@@ -94,13 +103,16 @@ def build_server(roots: list[Path], timeout: float = 600):
             options.append(f"--lang={lang}")
         if docling:
             options.append("--docling")
-        return await _run(_cli(*options, "--", str(source)), timeout)
+        reuse = docling and backend_for(source, docling=True) == "docling"
+        return await _run(
+            [*options, "--", str(source)], timeout, session if reuse else None
+        )
 
     @server.tool()
     async def capabilities() -> dict[str, Any]:
         """List the directories you may read and the installed OCR and Docling
         support, with the install command for anything missing."""
-        payload = json.loads(await _run(_cli("--capabilities", "--json"), timeout))
+        payload = json.loads(await _run(["--capabilities", "--json"], timeout))
         payload["allowed_directories"] = [str(root) for root in roots]
         return payload
 

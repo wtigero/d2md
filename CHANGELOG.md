@@ -4,6 +4,10 @@ All notable changes are recorded here.
 
 ## [Unreleased]
 
+- Reuse Docling models across PDF and image calls on the same MCP server.
+  Release unused GPU cache after 30 seconds idle and stop the worker after
+  5 minutes idle.
+
 ## [0.4.1]
 
 - Refuse a `--docling` PDF whose Thai vowels and tone marks Docling pulled

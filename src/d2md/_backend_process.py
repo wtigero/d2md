@@ -28,6 +28,7 @@ MAX_FRAME_BYTES = 8 * 1024
 _RESULT_CHUNK_CHARS = 16 * 1024
 _RESULT_CHUNK_BYTES = 64 * 1024
 _MEMORY_POLL_SECONDS = 0.1
+_GPU_IDLE_SECONDS = 30
 _MAX_ERROR_CHARS = 512
 _BACKENDS = frozenset({"markitdown", "docling", "pdftext"})
 _VALIDATED_FORMATS = frozenset({"pdf", "image"})
@@ -267,6 +268,7 @@ class _Worker:
         self.backend = backend
         self._command_factory = command_factory
         self._process: subprocess.Popen[bytes] | None = None
+        self.borrowed_pipes: tuple[BinaryIO, BinaryIO] | None = None
         self._lock = threading.Lock()
         self._owner_pid = os.getpid()
 
@@ -345,7 +347,10 @@ class _Worker:
                 except OSError:
                     pass
 
-    def _retire(self, process: subprocess.Popen[bytes]) -> None:
+    def _retire(self, process: subprocess.Popen[bytes] | None) -> None:
+        if process is None:
+            # The MCP parent retires borrowed pipes when the CLI fails.
+            return
         if self._process is process:
             self._process = None
         try:
@@ -410,10 +415,15 @@ class _Worker:
             self._after_fork_child()
         with self._lock:
             started = time.monotonic()
-            try:
-                process = self._ensure_process()
-            except _ProtocolError as exc:
-                raise _conversion_error(str(exc)) from exc
+            process = None
+            if self.borrowed_pipes is None:
+                try:
+                    process = self._ensure_process()
+                except _ProtocolError as exc:
+                    raise _conversion_error(str(exc)) from exc
+                stdin, stdout = process.stdin, process.stdout
+            else:
+                stdin, stdout = self.borrowed_pipes
             request_id = secrets.token_hex(16)
             with tempfile.TemporaryDirectory(prefix="d2md-result-") as directory:
                 result_directory = Path(directory)
@@ -443,19 +453,19 @@ class _Worker:
                 writer: threading.Thread | None = None
                 try:
                     frame = _encoded_frame(request)
-                    if process.stdin is None or process.stdout is None:
+                    if stdin is None or stdout is None:
                         raise _ProtocolError("backend worker pipes are unavailable")
                     writes: queue.Queue[object] = queue.Queue(maxsize=1)
                     responses: queue.Queue[object] = queue.Queue(maxsize=1)
                     reader = threading.Thread(
                         target=_readline,
-                        args=(process.stdout, responses),
+                        args=(stdout, responses),
                         daemon=True,
                         name=f"d2md-{self.backend}-response",
                     )
                     writer = threading.Thread(
                         target=_write_frame,
-                        args=(process.stdin, frame, writes),
+                        args=(stdin, frame, writes),
                         daemon=True,
                         name=f"d2md-{self.backend}-request",
                     )
@@ -899,7 +909,23 @@ def _watch_memory(
             os._exit(1)
 
 
-def _worker_main(family: str) -> int:
+def _trim_gpu_cache() -> None:
+    import gc
+
+    torch = sys.modules.get("torch")
+    if torch is None:
+        return
+    gc.collect()
+    if torch.backends.mps.is_available():
+        torch.mps.synchronize()
+        torch.mps.empty_cache()
+    for name in ("cuda", "xpu"):
+        accelerator = getattr(torch, name, None)
+        if accelerator is not None and accelerator.is_initialized():
+            accelerator.empty_cache()
+
+
+def _worker_main(family: str, *, trim_idle: bool = False) -> int:
     from .errors import ConversionError
 
     protocol_descriptor = os.dup(sys.stdout.fileno())
@@ -914,8 +940,13 @@ def _worker_main(family: str) -> int:
     prepare_onnx_telemetry_opt_out()
     from .convert import _via_docling, _via_markitdown, _via_pdftext
 
+    trim = None
     while True:
         frame = sys.stdin.buffer.readline(MAX_FRAME_BYTES + 1)
+        if trim is not None:
+            trim.cancel()
+            # Never run cache maintenance alongside a new conversion.
+            trim.join()
         if not frame:
             return 0
         request_id: str | None = None
@@ -994,6 +1025,11 @@ def _worker_main(family: str) -> int:
                     "bytes": byte_count,
                 },
             )
+            del markdown
+            if trim_idle:
+                trim = threading.Timer(_GPU_IDLE_SECONDS, _trim_gpu_cache)
+                trim.daemon = True
+                trim.start()
         except ConversionError as exc:
             # Our own errors tell the user what to fix. Library errors below
             # stay generic because they can quote paths and file content.
@@ -1027,6 +1063,7 @@ def _parser() -> argparse.ArgumentParser:
         prog="python -m d2md._backend_process",
         description="Internal isolated converter worker.",
     )
+    parser.add_argument("--trim-idle", action="store_true")
     parser.add_argument("--worker", choices=sorted(_BACKENDS))
     return parser
 
@@ -1035,7 +1072,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     arguments = _parser().parse_args(argv)
     if arguments.worker is None:
         return 0
-    return _worker_main(arguments.worker)
+    return _worker_main(arguments.worker, trim_idle=arguments.trim_idle)
 
 
 if __name__ == "__main__":
