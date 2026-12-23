@@ -4,6 +4,8 @@ All notable changes are recorded here.
 
 ## [Unreleased]
 
+## [0.4.2]
+
 - Reuse Docling models across PDF and image calls on the same MCP server.
   Release unused GPU cache after 30 seconds idle and stop the worker after
   5 minutes idle.
